@@ -1,0 +1,59 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.17.21'
+}
+
+group = 'dev.litepack'
+version = '0.1.0+26.3'
+
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    minecraft 'com.mojang:minecraft:26.3'
+    implementation 'net.fabricmc:fabric-loader:0.19.5'
+    implementation 'net.fabricmc.fabric-api:fabric-api:0.166.2+26.3'
+    implementation 'maven.modrinth:malilib:0.30.3'
+    implementation 'maven.modrinth:litematica:0.29.2'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand version: project.version }
+}
+
+['plannerTest': 'dev.litepack.plan.PlannerTest', 'inventoryTest': 'dev.litepack.InventoryTest'].each { name, entry ->
+    tasks.register(name, JavaExec) {
+        dependsOn testClasses
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = entry
+        if (name == 'inventoryTest') {
+            def example = layout.projectDirectory.file('examples/LitePack.litematic')
+            inputs.file(example)
+            args example.asFile.absolutePath
+        }
+        enableAssertions = true
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+        workingDir = layout.buildDirectory.dir("checks/${name}").get().asFile
+        doFirst { workingDir.mkdirs() }
+    }
+}
+
+tasks.named('test') {
+    dependsOn 'plannerTest', 'inventoryTest'
+    failOnNoDiscoveredTests = false
+}
